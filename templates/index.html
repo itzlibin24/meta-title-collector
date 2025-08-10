@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Meta Title Collector</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #74ebd5, #acb6e5, #ffdde1, #c1dfc4);
+      background-size: 400% 400%;
+      animation: gradientBG 15s ease infinite;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .container {
+      width: 95%;
+      max-width: 1200px;
+      display: flex;
+      gap: 30px;
+      height: 550px;
+    }
+
+    .box {
+      background: #fff;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .left-box {
+      flex: 2;
+      min-height: 500px;
+      max-height: 500px;
+      overflow: hidden;
+    }
+
+    .right-box {
+      flex: 1;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    h1, h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    label {
+      font-weight: bold;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 150px;
+      font-size: 18px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid #ccc;
+      background-color: #f9f9f9;
+      resize: vertical;
+      box-sizing: border-box;
+    }
+
+    .count {
+      text-align: right;
+      font-size: 15px;
+      margin-top: 10px;
+      color: #555;
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .submit-btn { background-color: #007bff; }
+    .submit-btn:hover { background-color: #0056b3; }
+
+    .download-btn { background-color: #28a745; }
+    .download-btn:hover { background-color: #218838; }
+
+    .reset-btn { background-color: #dc3545; }
+    .reset-btn:hover { background-color: #c82333; }
+
+    ul {
+      list-style-type: none;
+      padding-left: 0;
+      margin-top: 10px;
+    }
+
+    ul li {
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-text {
+      flex: 1;
+      font-size: 16px;
+    }
+
+    .edit-input {
+      flex: 1;
+      font-size: 16px;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    .edit-btn {
+      width: 70px;
+      padding: 6px 0;
+      font-size: 14px;
+      background-color: #ffc107;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #000;
+      text-align: center;
+    }
+
+    .edit-btn:hover {
+      background-color: #e0a800;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        flex-direction: column;
+        height: auto;
+      }
+      .left-box, .right-box {
+        flex: 1 1 100%;
+        max-height: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Input Section -->
+    <div class="box left-box">
+      <h1>Meta Title Collector</h1>
+      <label for="metaTitle">Enter Meta Title:</label>
+      <textarea id="metaTitle" placeholder="Type your meta title here..."></textarea>
+      <div class="count">Characters: <span id="titleCount">0</span></div>
+
+      <div class="button-group">
+        <button class="btn submit-btn" onclick="saveTitle()">Submit</button>
+        <button class="btn download-btn" onclick="downloadExcel()">Download</button>
+        <button class="btn reset-btn" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <!-- Saved Titles Section -->
+    <div class="box right-box">
+      <h2 id="savedCountHeading">Saved Meta Titles (0)</h2>
+      <ul id="titleList"></ul>
+    </div>
+
+  </div>
+
+  <script>
+  const metaTitle = document.getElementById('metaTitle');
+  const titleCount = document.getElementById('titleCount');
+  const titleList = document.getElementById('titleList');
+  const savedCountHeading = document.getElementById('savedCountHeading');
+  let titles = [];
+
+  // Fetch titles on page load
+  window.onload = fetchTitles;
+
+  metaTitle.addEventListener('input', () => {
+    titleCount.textContent = metaTitle.value.trimStart().length;
+  });
+
+  async function fetchTitles() {
+    const res = await fetch('/titles');
+    titles = await res.json();
+    titleList.innerHTML = '';
+    titles.forEach((t, i) => addTitleToList(t.title, t.id));
+    updateSavedCount();
+  }
+
+  async function saveTitle() {
+    const title = metaTitle.value.trim();
+    if (!title) return alert("Please enter a meta title.");
+
+    const res = await fetch('/titles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title })
+    });
+    const newTitle = await res.json();
+    titles.push({ id: newTitle.id, title: newTitle.title });
+    addTitleToList(newTitle.title, newTitle.id);
+    metaTitle.value = '';
+    titleCount.textContent = 0;
+    updateSavedCount();
+  }
+
+  function addTitleToList(title, id) {
+    const listItem = document.createElement('li');
+
+    const span = document.createElement('span');
+    span.textContent = title;
+    span.className = 'title-text';
+
+    const editBtn = document.createElement('button');
+    editBtn.textContent = 'Edit';
+    editBtn.className = 'edit-btn';
+
+    editBtn.onclick = () => toggleEdit(listItem, id);
+
+    listItem.appendChild(span);
+    listItem.appendChild(editBtn);
+    titleList.appendChild(listItem);
+  }
+
+  function updateSavedCount() {
+    savedCountHeading.textContent = `Saved Meta Titles (${titles.length})`;
+  }
+
+  async function toggleEdit(listItem, id) {
+    const span = listItem.querySelector('.title-text');
+    const button = listItem.querySelector('.edit-btn');
+
+    if (button.textContent === 'Edit') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = span.textContent;
+      input.className = 'edit-input';
+
+      listItem.insertBefore(input, span);
+      listItem.removeChild(span);
+      button.textContent = 'Save';
+    } else {
+      const input = listItem.querySelector('.edit-input');
+      const newValue = input.value.trim();
+      if (!newValue) return alert("Title cannot be empty.");
+
+      await fetch(`/titles/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newValue })
+      });
+
+      const newSpan = document.createElement('span');
+      newSpan.textContent = newValue;
+      newSpan.className = 'title-text';
+
+      listItem.insertBefore(newSpan, input);
+      listItem.removeChild(input);
+      button.textContent = 'Edit';
+    }
+  }
+
+  async function downloadExcel() {
+    const res = await fetch('/download');
+    if (res.ok) {
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'meta_titles.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } else {
+      alert("No data to download.");
+    }
+  }
+
+  async function resetAll() {
+    if (!confirm("Are you sure you want to reset everything?")) return;
+
+    await fetch('/titles', { method: 'DELETE' });
+    titles = [];
+    titleList.innerHTML = '';
+    updateSavedCount();
+  }
+</script>
+
+</body>
+</html>
+
